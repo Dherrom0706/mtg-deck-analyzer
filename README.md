@@ -1,8 +1,9 @@
 # Analizador de mazos MTG Commander
 
-PWA gratuita para analizar un mazo de Commander a partir de una lista pegada:
-bracket mínimo compatible (con motivos), Game Changers, turnos extra,
-mass land denial e imagen del comandante con fondo según su identidad de color.
+PWA gratuita para analizar un mazo de Commander a partir de una lista pegada
+o un enlace de Archidekt/Moxfield: bracket mínimo compatible (con motivos),
+Game Changers, combos, turnos extra, mass land denial e imagen del
+comandante con fondo según su identidad de color.
 
 Interfaz en español; nombres de cartas en inglés.
 
@@ -23,8 +24,18 @@ npm run preview # sirve el build, http://localhost:4173
 - **PWA estática** (React + TypeScript + Vite): el análisis se ejecuta en el
   cliente (móvil o navegador). Pensada para alojarse en Cloudflare Pages
   (plan gratuito, subdominio `*.pages.dev`), sin desplegar todavía.
-- **Sin backend, sin cuentas, sin base de datos remota** en este corte.
-  La caché de cartas vive en `localStorage` del dispositivo.
+- **Sin cuentas ni base de datos remota.** La caché de cartas vive en
+  `localStorage` del dispositivo.
+- **Proxy gratuito** (`worker/`, Cloudflare Worker): Commander Spellbook,
+  Archidekt y Moxfield no permiten CORS desde nuestro dominio, así que un
+  Worker mínimo reenvía solo tres rutas fijas (combos e importación por
+  ID, nunca URLs arbitrarias) y no guarda nada. **Pendiente de despliegue**:
+  ver `worker/README.md`. La PWA lo localiza con la variable de build
+  `VITE_PROXY_URL` (ver `.env.example`).
+- **En desarrollo no hace falta el Worker**: `npm run dev` proxifica
+  `/api/combos`, `/api/archidekt/{id}` y `/api/moxfield/{id}` a cada
+  servicio (ver `vite.config.ts`), así que combos e importación se pueden
+  probar en local tal cual.
 - **Scryfall** para datos e imágenes de cartas (API gratuita; se respetan
   sus límites: lotes de máx. 75 en `/cards/collection`, ~2 peticiones/s).
 - Sin tiendas nativas (Apple/Google cobran cuota): se instala como PWA
@@ -34,15 +45,16 @@ Estructura:
 
 ```
 src/
-  lib/         lógica pura testeable (parser, motor de bracket, cliente Scryfall)
+  lib/         lógica pura testeable (parser, bracket, Scryfall, combos, importadores)
   data/        datos de reglas versionados (Game Changers, listas curadas)
   components/  componentes de UI
+worker/        proxy Cloudflare (combos + importación), pendiente de despliegue
 public/        manifest PWA, service worker, icono
 ```
 
 ## Estado y límites conocidos
 
-Primer corte funcional (MVP):
+Segundo corte (combos e importación por enlace):
 
 - ✅ Pegar lista (`1 Sol Ring`, `1x Sol Ring`, `(SET) 123` opcional,
   secciones Commander/Mainboard/Sideboard, marcador `*CMDR*`).
@@ -61,16 +73,24 @@ Primer corte funcional (MVP):
 - ⚠️ Turnos extra y mass land denial: listas curadas pequeñas + patrones
   de texto oracle. Las cartas dudosas se marcan como «revisar», no cuentan
   como seguras. No es una lista oficial (Wizards no publica una de MLD).
-- ❌ Combos de dos cartas: aún no se detectan (hueco dejado en el motor;
-  previsto con Commander Spellbook en el siguiente corte). Un mazo con
-  combo de dos cartas saldría hoy con bracket mínimo más bajo del real.
-- ❌ Importación por enlace de Moxfield/Archidekt: siguiente corte
-  (requerirá un proxy gratuito tipo Cloudflare Worker).
+- ✅ Combos con Commander Spellbook (vía proxy): completos de 2 cartas
+  (suben el mínimo a Bracket 4), de 3 o más, y casi-combos a los que falta
+  1 carta (aparte, no cuentan en el total). Variantes deduplicadas. Si el
+  servicio falla, la UI avisa y el bracket se calcula sin combos,
+  indicando que el mínimo real podría ser mayor.
+- ✅ Importación por enlace de Archidekt y Moxfield (mazos públicos):
+  rellena la lista y analiza directamente. Moxfield usa un endpoint no
+  oficial (best effort); si falla o el mazo es privado, la app sugiere
+  pegar la lista, que sigue siendo la vía principal.
+- ⚠️ En producción, combos e importación necesitan el Worker desplegado
+  y `VITE_PROXY_URL` configurada; sin eso solo funciona pegar la lista
+  (con aviso de combos no disponibles). En local, el proxy de Vite lo cubre.
 - ❌ Arquetipo y plan de victoria: siguiente corte.
 
 ## Datos y atribución
 
-Datos e imágenes de cartas: [Scryfall](https://scryfall.com). Contenido de
+Datos e imágenes de cartas: [Scryfall](https://scryfall.com). Combos:
+[Commander Spellbook](https://commanderspellbook.com). Contenido de
 fan no oficial, no aprobado ni respaldado por Wizards of the Coast.
 Magic: The Gathering y los nombres de cartas son propiedad de
 Wizards of the Coast LLC.
