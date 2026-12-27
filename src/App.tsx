@@ -83,6 +83,8 @@ export default function App() {
   const [profileDecks, setProfileDecks] = useState<ProfileDeck[] | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileFilter, setProfileFilter] = useState('');
+  const [profileShown, setProfileShown] = useState(50);
   const [library, setLibrary] = useState<LibraryEntry[]>([]);
   const [libraryMsg, setLibraryMsg] = useState<string | null>(null);
 
@@ -232,6 +234,8 @@ export default function App() {
       const decks = await fetchArchidektProfile(username);
       localStorage.setItem('mtg-analyzer-archidekt-username', username.trim());
       setProfileDecks(decks);
+      setProfileFilter('');
+      setProfileShown(50);
     } catch (err) {
       setProfileDecks(null);
       setProfileError(err instanceof Error ? err.message : 'Error inesperado.');
@@ -392,8 +396,34 @@ export default function App() {
           </p>
           {profileError && <p className="error">{profileError}</p>}
           {profileDecks && (
-            <ul className="deck-list">
-              {profileDecks.map((deck) => (
+            <>
+              <p className="muted small">
+                {profileDecks.length}{' '}
+                {profileDecks.length === 1 ? 'mazo' : 'mazos'} en el perfil.
+                {profileDecks.length >= 240 &&
+                  ' Se muestran como máximo los 240 primeros; si el perfil tiene más, busca el mazo por su enlace.'}
+              </p>
+              {profileDecks.length > 10 && (
+                <input
+                  type="search"
+                  value={profileFilter}
+                  onChange={(e) => {
+                    setProfileFilter(e.target.value);
+                    setProfileShown(50);
+                  }}
+                  placeholder="Filtrar mazos por nombre…"
+                  aria-label="Filtrar mazos del perfil por nombre"
+                />
+              )}
+              <ul className="deck-list">
+                {profileDecks
+                  .filter((deck) =>
+                    deck.name
+                      .toLowerCase()
+                      .includes(profileFilter.trim().toLowerCase()),
+                  )
+                  .slice(0, profileShown)
+                  .map((deck) => (
                 <li key={deck.id}>
                   <button
                     className="deck-item"
@@ -407,10 +437,34 @@ export default function App() {
                       {deck.isPrivate && ' · privado'}
                       {deck.unlisted && ' · no listado'}
                     </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    </button>
+                  </li>
+                  ))}
+              </ul>
+              {profileDecks.filter((deck) =>
+                deck.name
+                  .toLowerCase()
+                  .includes(profileFilter.trim().toLowerCase()),
+              ).length > profileShown && (
+                <button
+                  className="secondary"
+                  onClick={() => setProfileShown((n) => n + 50)}
+                >
+                  Mostrar más mazos
+                </button>
+              )}
+              {profileFilter.trim() &&
+                profileDecks.every(
+                  (deck) =>
+                    !deck.name
+                      .toLowerCase()
+                      .includes(profileFilter.trim().toLowerCase()),
+                ) && (
+                  <p className="muted small">
+                    Ningún mazo coincide con «{profileFilter.trim()}».
+                  </p>
+                )}
+            </>
           )}
         </section>
 
