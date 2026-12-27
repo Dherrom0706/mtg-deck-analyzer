@@ -29,6 +29,11 @@ export interface ArchetypeInput {
 
 export type Confidence = 'alta' | 'media' | 'baja';
 
+/** «1 carta» / «2 cartas»: singular y plural correctos en evidencias. */
+export function plural(n: number, singular: string, pluralForm: string): string {
+  return `${n} ${n === 1 ? singular : pluralForm}`;
+}
+
 export interface ArchetypeGuess {
   id: string;
   /** Etiqueta en español. */
@@ -277,7 +282,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
         [
           `${t.count} criaturas de tipo ${t.type} (${Math.round(t.share * 100)} % de las criaturas)`,
           ...(t.lords.length > 0
-            ? [`${t.lords.length} cartas que potencian a ese tipo`]
+            ? [`${plural(t.lords.length, 'carta', 'cartas')} que ${t.lords.length === 1 ? 'potencia' : 'potencian'} a ese tipo`]
             : []),
         ],
         [...t.lords, ...t.cards],
@@ -288,7 +293,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
   if (s.legendaries >= 12) {
     guesses.push(
       guess('legendarias', 'Legendarias', Math.min(85, s.legendaries * 2.6), [
-        `${s.legendaries} cartas legendarias (sin contar tierras)`,
+        `${plural(s.legendaries, 'carta legendaria', 'cartas legendarias')} (sin contar tierras)`,
       ], input.cards.filter((c) => isType(c, 'Legendary') && !isType(c, 'Land'))),
     );
   }
@@ -296,8 +301,8 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
   if (s.tokenMakers.length >= 6) {
     guesses.push(
       guess('tokens', 'Tokens', s.tokenMakers.length * 6 + s.anthems.length * 4, [
-        `${s.tokenMakers.length} cartas que crean tokens`,
-        ...(s.anthems.length > 0 ? [`${s.anthems.length} anthems para el ejército`] : []),
+        `${plural(s.tokenMakers.length, 'carta', 'cartas')} que ${s.tokenMakers.length === 1 ? 'crea' : 'crean'} tokens`,
+        ...(s.anthems.length > 0 ? [`${plural(s.anthems.length, 'anthem', 'anthems')} para el ejército`] : []),
       ], s.tokenMakers),
     );
   }
@@ -323,7 +328,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
   if (s.reanimators.length >= 3) {
     guesses.push(
       guess('reanimator', 'Reanimator / cementerio', 30 + s.reanimators.length * 10, [
-        `${s.reanimators.length} cartas que devuelven criaturas del cementerio al campo`,
+        `${plural(s.reanimators.length, 'carta', 'cartas')} que ${s.reanimators.length === 1 ? 'devuelve' : 'devuelven'} criaturas del cementerio al campo`,
       ], s.reanimators),
     );
   }
@@ -370,7 +375,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
         'Tierras / landfall',
         s.landfallCards.length * 9 + Math.max(0, s.lands - 36) * 3,
         [
-          `${s.landfallCards.length} cartas con landfall o disparador de tierra`,
+          `${plural(s.landfallCards.length, 'carta', 'cartas')} con landfall o disparador de tierra`,
           `${s.lands} tierras`,
         ],
         s.landfallCards,
@@ -381,7 +386,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
   if (s.counterCards.length >= 7) {
     guesses.push(
       guess('contadores', 'Contadores +1/+1', s.counterCards.length * 5.5, [
-        `${s.counterCards.length} cartas que ponen contadores +1/+1 o proliferan`,
+        `${plural(s.counterCards.length, 'carta', 'cartas')} que ${s.counterCards.length === 1 ? 'pone' : 'ponen'} contadores +1/+1 o ${s.counterCards.length === 1 ? 'prolifera' : 'proliferan'}`,
       ], s.counterCards),
     );
   }
@@ -419,7 +424,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
   if (s.lifegainCards.length >= 9) {
     guesses.push(
       guess('lifegain', 'Ganancia de vidas', s.lifegainCards.length * 4.2, [
-        `${s.lifegainCards.length} cartas de ganar vidas o lifelink`,
+        `${plural(s.lifegainCards.length, 'carta', 'cartas')} de ganar vidas o lifelink`,
       ], s.lifegainCards),
     );
   }
@@ -427,7 +432,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
   if (s.millCards.length >= 5) {
     guesses.push(
       guess('mill', 'Mill', 25 + s.millCards.length * 8, [
-        `${s.millCards.length} cartas que muelen bibliotecas`,
+        `${plural(s.millCards.length, 'carta', 'cartas')} que ${s.millCards.length === 1 ? 'muele' : 'muelen'} bibliotecas`,
       ], s.millCards),
     );
   }
@@ -435,7 +440,7 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
   if (s.burnCards.length >= 7) {
     guesses.push(
       guess('burn', 'Burn / daño directo', s.burnCards.length * 5.5, [
-        `${s.burnCards.length} cartas de daño directo a jugador o cualquier objetivo`,
+        `${plural(s.burnCards.length, 'carta', 'cartas')} de daño directo a jugador o cualquier objetivo`,
       ], s.burnCards),
     );
   }
@@ -464,8 +469,8 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
         'Ramp y criaturas grandes',
         s.rampCards.length * 2.6 + s.bigCreatures.length * 3.4,
         [
-          `${s.rampCards.length} cartas de ramp`,
-          `${s.bigCreatures.length} criaturas de coste 6 o más`,
+          `${plural(s.rampCards.length, 'carta', 'cartas')} de ramp`,
+          `${plural(s.bigCreatures.length, 'criatura', 'criaturas')} de coste 6 o más`,
         ],
         s.bigCreatures,
       ),
@@ -480,8 +485,8 @@ export function analyzeArchetypes(input: ArchetypeInput): ArchetypeResult {
         input.combos.twoCard > 0 ? 88 : 62,
         [
           input.combos.twoCard > 0
-            ? `${input.combos.twoCard} combos completos de 2 cartas`
-            : `${input.combos.threePlus} combos completos de 3 o más cartas`,
+            ? `${plural(input.combos.twoCard, 'combo completo', 'combos completos')} de 2 cartas`
+            : `${plural(input.combos.threePlus, 'combo completo', 'combos completos')} de 3 o más cartas`,
         ],
         [],
       ),

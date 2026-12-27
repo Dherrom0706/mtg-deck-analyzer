@@ -29,6 +29,8 @@ export interface DeckLink {
 export interface ImportedDeck {
   name: string;
   source: DeckSource;
+  /** ID en el origen (Archidekt numérico como texto, Moxfield publicId). */
+  id?: string;
   deck: ParsedDeck;
 }
 
@@ -175,6 +177,11 @@ export async function importDeckFromUrl(input: string): Promise<ImportedDeck> {
       'Enlace no reconocido. Pega un enlace de archidekt.com/decks/… o moxfield.com/decks/…, o pega la lista de cartas directamente.',
     );
   }
+  return importDeckById(link);
+}
+
+/** Importa un mazo público por su ID (p. ej. desde el perfil de Archidekt). */
+export async function importDeckById(link: DeckLink): Promise<ImportedDeck> {
   const label = link.source === 'archidekt' ? 'Archidekt' : 'Moxfield';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -202,9 +209,9 @@ export async function importDeckFromUrl(input: string): Promise<ImportedDeck> {
     );
   }
   const data: unknown = await response.json();
-  return link.source === 'archidekt'
-    ? mapArchidektDeck(data)
-    : mapMoxfieldDeck(data);
+  const imported =
+    link.source === 'archidekt' ? mapArchidektDeck(data) : mapMoxfieldDeck(data);
+  return { ...imported, id: link.id };
 }
 
 /** Serializa un mazo importado al formato de lista pegada de la app. */

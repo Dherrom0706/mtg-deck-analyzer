@@ -9,8 +9,9 @@ navegador. Este Worker hace de intermediario mínimo:
 | `POST /combos` | `backend.commanderspellbook.com/find-my-combos/` |
 | `GET /archidekt/{id}` | `archidekt.com/api/decks/{id}/` (id numérico) |
 | `GET /moxfield/{id}` | `api2.moxfield.com/v3/decks/all/{id}` (id alfanumérico) |
+| `GET /archidekt-user/{username}` | `archidekt.com/api/decks/v3/?ownerUsername=…` (mazos públicos del perfil; respuesta recortada `{username, count, decks:[{id,name,size,private,unlisted,updatedAt,colors}]}`; paginación hasta 200 mazos; usuario inexistente → 404) |
 
-Solo acepta esos IDs (nunca URLs arbitrarias), añade CORS, limita el
+Solo acepta esos IDs y nombres de usuario validados (nunca URLs arbitrarias), añade CORS, limita el
 tamaño del cuerpo y aplica timeout. No guarda listas ni mazos.
 
 ## Despliegue (pendiente, 0 €)
