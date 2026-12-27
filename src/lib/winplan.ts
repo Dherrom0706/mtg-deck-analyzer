@@ -117,7 +117,7 @@ export function analyzeWinPlan(
     candidates.push(
       plan('combate', 'Combate con ejército de criaturas', armyScore, [
         `${s.creatureCount} criaturas para atacar`,
-        ...(s.anthems.length > 0 ? [`${s.anthems.length} anthems que las potencian`] : []),
+        ...(s.anthems.length > 0 ? [`anthems que las potencian: ${s.anthems.length}`] : []),
         ...(tribalScore >= 40 ? ['sinergia tribal que las hace crecer en conjunto'] : []),
       ], s.anthems.map((c) => c.name)),
     );
