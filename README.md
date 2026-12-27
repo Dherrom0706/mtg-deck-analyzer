@@ -2,8 +2,8 @@
 
 PWA gratuita para analizar un mazo de Commander a partir de una lista pegada
 o un enlace de Archidekt/Moxfield: bracket mínimo compatible (con motivos),
-Game Changers, combos, turnos extra, mass land denial e imagen del
-comandante con fondo según su identidad de color.
+Game Changers, combos, turnos extra, mass land denial, arquetipo
+probable, plan de victoria e imagen del comandante con fondo según su identidad de color.
 
 Interfaz en español; nombres de cartas en inglés.
 
@@ -45,16 +45,18 @@ Estructura:
 
 ```
 src/
-  lib/         lógica pura testeable (parser, bracket, Scryfall, combos, importadores)
+  lib/         lógica pura testeable (parser, bracket, Scryfall, combos, importadores,
+         arquetipo y plan de victoria)
   data/        datos de reglas versionados (Game Changers, listas curadas)
   components/  componentes de UI
-worker/        proxy Cloudflare (combos + importación), pendiente de despliegue
+worker/        proxy Cloudflare (combos + importación)
 public/        manifest PWA, service worker, icono
 ```
 
 ## Estado y límites conocidos
 
-Segundo corte (combos e importación por enlace):
+Tercer corte (arquetipo y plan de victoria), desplegado en Cloudflare
+(app y proxy en `*.workers.dev`, 0 €):
 
 - ✅ Pegar lista (`1 Sol Ring`, `1x Sol Ring`, `(SET) 123` opcional,
   secciones Commander/Mainboard/Sideboard, marcador `*CMDR*`).
@@ -85,7 +87,14 @@ Segundo corte (combos e importación por enlace):
 - ⚠️ En producción, combos e importación necesitan el Worker desplegado
   y `VITE_PROXY_URL` configurada; sin eso solo funciona pegar la lista
   (con aviso de combos no disponibles). En local, el proxy de Vite lo cubre.
-- ❌ Arquetipo y plan de victoria: siguiente corte.
+- ✅ Arquetipo probable y plan de victoria: puntuación por composición
+  (tribal por subtipo dominante con lords, legendarias, tokens,
+  aristocrats, spellslinger, voltron, control, combo…) con confianza
+  alta/media/baja y evidencias (conteos y cartas). Se muestran 2-3
+  etiquetas y plan principal/secundario; es una estimación, no una
+  certeza: un plan sutil puede no delatarse en la lista, y los umbrales
+  están calibrados para mazos de 100 cartas (p. ej. Human solo cuenta
+  como tribal si hay payoffs de humanos).
 
 ## Datos y atribución
 

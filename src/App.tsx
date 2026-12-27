@@ -4,6 +4,8 @@ import { parseDecklist, totalCards } from './lib/parser';
 import { resolveCards } from './lib/scryfall';
 import { analyzeBracket, type BracketResult } from './lib/bracket';
 import { fetchCombos, type CombosResult } from './lib/combos';
+import { analyzeArchetypes, type DeckCard } from './lib/archetype';
+import { analyzeWinPlan } from './lib/winplan';
 import { deckToText, importDeckFromUrl } from './lib/importers';
 import type { CardInfo, ParsedDeck } from './lib/types';
 
@@ -45,6 +47,8 @@ interface Analysis {
   notFound: string[];
   combos: CombosResult;
   deckName?: string;
+  deckCards: DeckCard[];
+  markedCommanders: CardInfo[];
 }
 
 export default function App() {
@@ -78,6 +82,29 @@ export default function App() {
     return `linear-gradient(165deg, ${stops}, #12121a 85%)`;
   }, [commander]);
 
+  const profile = useMemo(() => {
+    if (!analysis) return null;
+    const commanders =
+      analysis.markedCommanders.length > 0
+        ? analysis.markedCommanders
+        : commander
+          ? [commander]
+          : [];
+    const input = {
+      cards: analysis.deckCards,
+      commanders,
+      combos: analysis.combos.ok
+        ? {
+            twoCard: analysis.combos.combos.twoCard.length,
+            threePlus: analysis.combos.combos.threePlus.length,
+            total: analysis.combos.combos.total,
+          }
+        : null,
+    };
+    const archetypes = analyzeArchetypes(input);
+    return { archetypes, winPlan: analyzeWinPlan(input, archetypes.archetypes) };
+  }, [analysis, commander]);
+
   async function analyzeDeck(parsed: ParsedDeck, deckName?: string) {
     const names = [
       ...parsed.commanders.map((e) => e.name),
@@ -107,7 +134,29 @@ export default function App() {
     );
     const candidates = marked.length > 0 ? marked : legendaries;
 
-    setAnalysis({ parsed, result, candidates, notFound, combos, deckName });
+    const quantityByName = new Map<string, number>();
+    for (const entry of [...parsed.commanders, ...parsed.mainboard]) {
+      const key = entry.name.toLowerCase();
+      quantityByName.set(key, (quantityByName.get(key) ?? 0) + entry.quantity);
+    }
+    const deckCards: DeckCard[] = cards.map((c) => ({
+      ...c,
+      quantity:
+        quantityByName.get(c.name.toLowerCase()) ??
+        quantityByName.get(c.name.split(' // ')[0].toLowerCase()) ??
+        1,
+    }));
+
+    setAnalysis({
+      parsed,
+      result,
+      candidates,
+      notFound,
+      combos,
+      deckName,
+      deckCards,
+      markedCommanders: marked,
+    });
     setCommanderName(candidates[0]?.name ?? null);
   }
 
@@ -144,8 +193,8 @@ export default function App() {
           <h1>Analizador de mazos Commander</h1>
           <p className="muted">
             Pega tu lista o importa un enlace de Archidekt/Moxfield y mira su
-            bracket mínimo compatible, Game Changers, combos, turnos extra y
-            mass land denial. Gratis y sin cuentas.
+            bracket mínimo compatible, Game Changers, combos, arquetipo
+            probable y cómo busca ganar. Gratis y sin cuentas.
           </p>
         </header>
 
@@ -208,6 +257,8 @@ export default function App() {
             unparsedLines={analysis.parsed.unparsedLines}
             combos={analysis.combos}
             deckName={analysis.deckName}
+            archetypes={profile?.archetypes ?? null}
+            winPlan={profile?.winPlan ?? null}
           />
         )}
 

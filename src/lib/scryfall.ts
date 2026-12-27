@@ -11,7 +11,7 @@ import type { CardInfo } from './types';
 const COLLECTION_URL = 'https://api.scryfall.com/cards/collection';
 const BATCH_SIZE = 75;
 const DELAY_MS = 550;
-const CACHE_PREFIX = 'mtg-analyzer:card:v1:';
+const CACHE_PREFIX = 'mtg-analyzer:card:v2:';
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const memoryCache = new Map<string, CardInfo>();
@@ -21,6 +21,10 @@ interface ScryfallCard {
   color_identity?: string[];
   type_line?: string;
   oracle_text?: string;
+  cmc?: number;
+  keywords?: string[];
+  power?: string;
+  toughness?: string;
   artist?: string;
   image_uris?: { art_crop?: string; normal?: string };
   card_faces?: Array<{
@@ -28,6 +32,8 @@ interface ScryfallCard {
     type_line?: string;
     oracle_text?: string;
     artist?: string;
+    power?: string;
+    toughness?: string;
     image_uris?: { art_crop?: string; normal?: string };
   }>;
 }
@@ -44,6 +50,10 @@ function toCardInfo(card: ScryfallCard): CardInfo {
         .map((f) => f.oracle_text ?? '')
         .filter(Boolean)
         .join('\n'),
+    manaValue: card.cmc,
+    keywords: card.keywords ?? [],
+    power: card.power ?? face?.power,
+    toughness: card.toughness ?? face?.toughness,
     imageArtCrop: card.image_uris?.art_crop ?? face?.image_uris?.art_crop,
     imageNormal: card.image_uris?.normal ?? face?.image_uris?.normal,
     artist: card.artist ?? face?.artist,

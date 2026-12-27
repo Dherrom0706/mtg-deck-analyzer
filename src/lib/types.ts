@@ -18,6 +18,11 @@ export interface CardInfo {
   colorIdentity: string[];
   typeLine: string;
   oracleText: string;
+  /** Valor de maná (cmc en Scryfall); puede faltar en caché antigua. */
+  manaValue?: number;
+  keywords?: string[];
+  power?: string;
+  toughness?: string;
   imageArtCrop?: string;
   imageNormal?: string;
   artist?: string;
