@@ -59,9 +59,9 @@ public/        manifest PWA, service worker, icono
 
 ## Estado y límites conocidos
 
-Cuarto corte (perfil de Archidekt + biblioteca local, issues n.º 4 y
-n.º 5), sobre lo anterior desplegado en Cloudflare (app y proxy en
-`*.workers.dev`, 0 €):
+Quinto corte (compartir el análisis con un enlace), sobre el perfil de
+Archidekt + biblioteca local (issues n.º 4 y n.º 5) y lo anterior
+desplegado en Cloudflare (app y proxy en `*.workers.dev`, 0 €):
 
 - ✅ Pegar lista (`1 Sol Ring`, `1x Sol Ring`, `(SET) 123` opcional,
   secciones Commander/Mainboard/Sideboard, marcador `*CMDR*`).
@@ -94,6 +94,18 @@ n.º 5), sobre lo anterior desplegado en Cloudflare (app y proxy en
   El usuario se recuerda en el dispositivo. Solo Archidekt en este
   corte: Moxfield queda sin verificar tras su Cloudflare y ManaBox no
   tiene API ni perfiles web (enlace compartido o lista pegada).
+- ✅ Compartir el análisis con un enlace, sin servidor: el mazo viaja
+  en el hash de la URL (`#d=…`), que nunca se envía al servidor. Si el
+  mazo viene de Archidekt/Moxfield el enlace lleva solo su id (corto,
+  ~72 caracteres; al abrirlo se importa la **versión actual** en
+  origen, así que refleja cambios posteriores y exige que siga
+  público). Si es lista pegada —o de la biblioteca sin id de origen—
+  incrusta la lista completa en base64url (una de 100 cartas da una
+  URL de unos 2.200 caracteres: larga para pegar en algunos sitios,
+  pero autónoma). Al abrir un enlace compartido la app importa y
+  analiza sola y limpia el hash de la barra de direcciones. Botón
+  «Compartir análisis» tras analizar: menú nativo de compartir en
+  móvil, copiar al portapapeles en escritorio.
 - ✅ Biblioteca local sin login: guardar el mazo analizado (pegado o
   importado), abrirlo y borrarlo, sin duplicados (mismo origen+id o
   mismo texto actualiza). Vive en IndexedDB del dispositivo: no se

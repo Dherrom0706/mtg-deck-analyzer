@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AnalysisResult from './components/AnalysisResult';
 import { parseDecklist, totalCards } from './lib/parser';
 import { resolveCards } from './lib/scryfall';
@@ -19,6 +19,12 @@ import {
   type LibraryEntry,
   type LibrarySource,
 } from './lib/library';
+import {
+  buildShareUrl,
+  decodeSharePayload,
+  encodeSharePayload,
+  type SharePayload,
+} from './lib/share';
 import type { CardInfo, ParsedDeck } from './lib/types';
 
 const SAMPLE_DECK = `Commander
@@ -87,6 +93,9 @@ export default function App() {
   const [profileShown, setProfileShown] = useState(50);
   const [library, setLibrary] = useState<LibraryEntry[]>([]);
   const [libraryMsg, setLibraryMsg] = useState<string | null>(null);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const sharedLoadedRef = useRef(false);
 
   useEffect(() => {
     loadLibrary().then(setLibrary).catch(() => setLibrary([]));
@@ -197,6 +206,8 @@ export default function App() {
     setLoading(true);
     setError(null);
     setLibraryMsg(null);
+    setShareMsg(null);
+    setShareUrl(null);
     try {
       setOrigin({ source: 'pegado' });
       await analyzeDeck(parseDecklist(text));
@@ -211,6 +222,8 @@ export default function App() {
     setLoading(true);
     setError(null);
     setLibraryMsg(null);
+    setShareMsg(null);
+    setShareUrl(null);
     try {
       const imported = await importDeckFromUrl(link);
       setText(deckToText(imported.deck));
@@ -248,6 +261,8 @@ export default function App() {
     setLoading(true);
     setError(null);
     setLibraryMsg(null);
+    setShareMsg(null);
+    setShareUrl(null);
     try {
       const imported = await importDeckById({
         source: 'archidekt',
@@ -290,6 +305,8 @@ export default function App() {
     setLoading(true);
     setError(null);
     setLibraryMsg(null);
+    setShareMsg(null);
+    setShareUrl(null);
     try {
       setText(entry.text);
       setOrigin({
@@ -304,6 +321,93 @@ export default function App() {
       setLoading(false);
     }
   }
+
+  async function handleShare() {
+    if (!analysis) return;
+    const payload = encodeSharePayload({
+      source: origin.source,
+      sourceId: origin.sourceId,
+      text: deckToText(analysis.parsed),
+    });
+    const url = buildShareUrl(
+      `${window.location.origin}${window.location.pathname}`,
+      payload,
+    );
+    setShareMsg(null);
+    setShareUrl(null);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Análisis de mazo Commander',
+          text: analysis.deckName ?? commander?.name ?? 'Mazo Commander',
+          url,
+        });
+        return;
+      } catch (err) {
+        // Cancelar el diálogo de compartir no es un error que mostrar.
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        // Otro fallo: se intenta copiar al portapapeles.
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareMsg('Enlace copiado.');
+    } catch {
+      setShareUrl(url);
+      setShareMsg('No se pudo copiar automáticamente; copia el enlace:');
+    }
+  }
+
+  async function loadSharedDeck(payload: SharePayload) {
+    setLoading(true);
+    setError(null);
+    try {
+      if (payload.kind === 'list') {
+        setText(payload.text);
+        setLink('');
+        setOrigin({ source: 'pegado' });
+        await analyzeDeck(parseDecklist(payload.text));
+      } else {
+        const imported = await importDeckById({
+          source: payload.kind,
+          id: payload.id,
+        });
+        const sourceUrl =
+          payload.kind === 'archidekt'
+            ? `https://archidekt.com/decks/${payload.id}`
+            : `https://moxfield.com/decks/${payload.id}`;
+        setText(deckToText(imported.deck));
+        setLink(sourceUrl);
+        setOrigin({
+          source: payload.kind,
+          sourceId: payload.id,
+          sourceUrl,
+        });
+        await analyzeDeck(imported.deck, imported.name);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error inesperado.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Enlace compartido (#d=...): se importa y analiza una sola vez al
+  // cargar (la ref evita el doble efecto de StrictMode) y el hash se
+  // limpia de la barra de direcciones para que recargar no reanalice.
+  useEffect(() => {
+    if (sharedLoadedRef.current) return;
+    sharedLoadedRef.current = true;
+    const payload = decodeSharePayload(window.location.hash);
+    if (!payload) return;
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}`,
+    );
+    void loadSharedDeck(payload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleDeleteLibrary(entry: LibraryEntry) {
     if (!window.confirm(`¿Borrar «${entry.name}» de tu biblioteca?`)) return;
@@ -517,11 +621,34 @@ export default function App() {
 
 
         {analysis && (
-          <div className="actions">
-            <button className="secondary" onClick={handleSaveToLibrary} disabled={loading}>
-              Guardar en mi biblioteca
-            </button>
-          </div>
+          <section className="panel">
+            <div className="actions">
+              <button className="secondary" onClick={handleShare} disabled={loading}>
+                Compartir análisis
+              </button>
+              <button className="secondary" onClick={handleSaveToLibrary} disabled={loading}>
+                Guardar en mi biblioteca
+              </button>
+            </div>
+            <p className="muted small">
+              El enlace lleva el mazo en la propia URL, sin cuentas ni
+              servidor: si viene de Archidekt/Moxfield comparte su id
+              (enlace corto, mostrará la versión actual en origen) y si
+              es lista pegada incrusta la lista completa (enlace más
+              largo, pero autónomo).
+            </p>
+            {shareMsg && <p className="small">{shareMsg}</p>}
+            {shareUrl && (
+              <input
+                className="share-url-input"
+                type="text"
+                readOnly
+                value={shareUrl}
+                onFocus={(e) => e.target.select()}
+                aria-label="Enlace para compartir el análisis"
+              />
+            )}
+          </section>
         )}
 
         {analysis && (

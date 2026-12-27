@@ -149,6 +149,16 @@ footer { text-align: center; }
   font-size: 0.95rem;
   min-height: 48px;
 }
+.share-url-input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 0.85rem;
+  min-height: 48px;
+}
 .deck-name { margin: 0; }
 
 .deck-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
