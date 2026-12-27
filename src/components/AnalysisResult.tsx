@@ -1,6 +1,8 @@
 import type { BracketResult } from '../lib/bracket';
 import type { Combo, CombosResult } from '../lib/combos';
 import type { CardInfo } from '../lib/types';
+import type { ArchetypeResult } from '../lib/archetype';
+import type { WinPlanGuess, WinPlanResult } from '../lib/winplan';
 
 interface Props {
   result: BracketResult;
@@ -13,6 +15,21 @@ interface Props {
   unparsedLines: string[];
   combos: CombosResult;
   deckName?: string;
+  archetypes: ArchetypeResult | null;
+  winPlan: WinPlanResult | null;
+}
+
+function WinPlanItem({ title, plan }: { title: string; plan: WinPlanGuess }) {
+  return (
+    <li>
+      <strong>{title}: {plan.label}</strong>{' '}
+      <span className="tag">confianza {plan.confidence}</span>
+      <div className="muted small">{plan.evidence.join(' · ')}</div>
+      {plan.cards.length > 0 && (
+        <div className="muted small">{plan.cards.join(', ')}</div>
+      )}
+    </li>
+  );
 }
 
 function ComboItem({ combo }: { combo: Combo }) {
@@ -39,6 +56,8 @@ export default function AnalysisResult({
   unparsedLines,
   combos,
   deckName,
+  archetypes,
+  winPlan,
 }: Props) {
   return (
     <section className="result">
@@ -128,6 +147,48 @@ export default function AnalysisResult({
           </ul>
         )}
       </div>
+
+
+      {archetypes && (
+        <div className="panel">
+          <h3>Arquetipo probable</h3>
+          <p className="muted small">
+            Estimación por la composición del mazo, no una certeza: puede
+            haber un plan que la lista no delata.
+          </p>
+          {archetypes.archetypes.length === 0 ? (
+            <p className="muted">
+              Sin arquetipo dominante: ninguna señal supera el umbral, parece
+              un mazo de valor genérico o una mezcla de planes.
+            </p>
+          ) : (
+            <ul>
+              {archetypes.archetypes.map((a) => (
+                <li key={a.id}>
+                  <strong>{a.label}</strong>{' '}
+                  <span className="tag">confianza {a.confidence}</span>
+                  <div className="muted small">{a.evidence.join(' · ')}</div>
+                  {a.cards.length > 0 && (
+                    <div className="muted small">{a.cards.join(', ')}</div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {winPlan && (
+        <div className="panel">
+          <h3>Cómo busca ganar</h3>
+          <ul>
+            <WinPlanItem title="Plan principal" plan={winPlan.primary} />
+            {winPlan.secondary && (
+              <WinPlanItem title="Plan secundario" plan={winPlan.secondary} />
+            )}
+          </ul>
+        </div>
+      )}
 
       <div className="panel">
         <h3>
