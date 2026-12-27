@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AnalysisResult from './components/AnalysisResult';
+import ManaPips from './components/ManaPips';
 import { parseDecklist, totalCards } from './lib/parser';
 import { resolveCards } from './lib/scryfall';
 import { analyzeBracket, type BracketResult } from './lib/bracket';
@@ -25,6 +26,12 @@ import {
   encodeSharePayload,
   type SharePayload,
 } from './lib/share';
+import {
+  clampPage,
+  pageSlice,
+  pageWindow,
+  totalPages,
+} from './lib/pagination';
 import type { CardInfo, ParsedDeck } from './lib/types';
 
 const SAMPLE_DECK = `Commander
@@ -58,6 +65,22 @@ const COLOR_HEX: Record<string, string> = {
   G: '#3f7a52',
 };
 
+const PLATE_HEX: Record<string, [string, string]> = {
+  W: ['#f3ead2', '#d9c99a'],
+  U: ['#bcd6ee', '#84a9cf'],
+  B: ['#cfc4d6', '#9a8aa8'],
+  R: ['#f2c4ae', '#d68f6f'],
+  G: ['#c2dfba', '#8fbf7f'],
+};
+/** Degradado de placa de marco según identidad: un color tiñe la
+ *  placa; varios o ninguno, pergamino dorado neutro. */
+function plateBackground(colors: string[]): string {
+  const present = ['W', 'U', 'B', 'R', 'G'].filter((c) => colors.includes(c));
+  const [from, to] =
+    present.length === 1 ? PLATE_HEX[present[0]] : ['#e8dcc0', '#c9b384'];
+  return `linear-gradient(90deg, ${from}, ${to})`;
+}
+
 interface DeckOrigin {
   source: LibrarySource;
   sourceId?: string;
@@ -90,7 +113,7 @@ export default function App() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileFilter, setProfileFilter] = useState('');
-  const [profileShown, setProfileShown] = useState(50);
+  const [profilePage, setProfilePage] = useState(1);
   const [library, setLibrary] = useState<LibraryEntry[]>([]);
   const [libraryMsg, setLibraryMsg] = useState<string | null>(null);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
@@ -111,17 +134,21 @@ export default function App() {
   }, [analysis, commanderName]);
 
   const background = useMemo(() => {
+    const vignette =
+      'radial-gradient(120% 55% at 50% 0%, rgba(255, 190, 90, 0.14), transparent 60%)';
     const colors = (commander?.colorIdentity ?? [])
       .map((c) => COLOR_HEX[c])
       .filter(Boolean);
-    if (colors.length === 0) return undefined;
+    if (colors.length === 0) {
+      return `${vignette}, linear-gradient(170deg, #2a1e12, #17100a 55%, #100b07)`;
+    }
     const stops = colors
       .map(
         (hex, i) =>
-          `color-mix(in srgb, ${hex} 32%, #12121a) ${(i / Math.max(colors.length - 1, 1)) * 100}%`,
+          `color-mix(in srgb, ${hex} 30%, #17100a) ${(i / Math.max(colors.length - 1, 1)) * 100}%`,
       )
       .join(', ');
-    return `linear-gradient(165deg, ${stops}, #12121a 85%)`;
+    return `${vignette}, linear-gradient(165deg, ${stops}, #100b07 88%)`;
   }, [commander]);
 
   const profile = useMemo(() => {
@@ -248,7 +275,7 @@ export default function App() {
       localStorage.setItem('mtg-analyzer-archidekt-username', username.trim());
       setProfileDecks(decks);
       setProfileFilter('');
-      setProfileShown(50);
+      setProfilePage(1);
     } catch (err) {
       setProfileDecks(null);
       setProfileError(err instanceof Error ? err.message : 'Error inesperado.');
@@ -415,11 +442,24 @@ export default function App() {
     setLibraryMsg(`«${entry.name}» borrado de tu biblioteca.`);
   }
 
+  const filteredProfileDecks = (profileDecks ?? []).filter((deck) =>
+    deck.name.toLowerCase().includes(profileFilter.trim().toLowerCase()),
+  );
+  const profilePages = totalPages(filteredProfileDecks.length);
+  const currentProfilePage = clampPage(profilePage, profilePages);
+  const visibleProfileDecks = pageSlice(
+    filteredProfileDecks,
+    currentProfilePage,
+  );
+
   return (
     <div className="app" style={{ background }}>
       <main className="container">
         <header className="hero">
-          <h1>Analizador de mazos Commander</h1>
+          <h1>Analizador de mazos</h1>
+          <div className="hero-rule" aria-hidden="true">
+            <span>◆</span> COMMANDER <span>◆</span>
+          </div>
           <p className="muted">
             Pega tu lista o importa un enlace de Archidekt/Moxfield y mira su
             bracket mínimo compatible, Game Changers, combos, arquetipo
@@ -509,65 +549,83 @@ export default function App() {
               </p>
               {profileDecks.length > 10 && (
                 <input
+                  className="filter-input"
                   type="search"
                   value={profileFilter}
                   onChange={(e) => {
                     setProfileFilter(e.target.value);
-                    setProfileShown(50);
+                    setProfilePage(1);
                   }}
                   placeholder="Filtrar mazos por nombre…"
                   aria-label="Filtrar mazos del perfil por nombre"
                 />
               )}
               <ul className="deck-list">
-                {profileDecks
-                  .filter((deck) =>
-                    deck.name
-                      .toLowerCase()
-                      .includes(profileFilter.trim().toLowerCase()),
-                  )
-                  .slice(0, profileShown)
-                  .map((deck) => (
-                <li key={deck.id}>
-                  <button
-                    className="deck-item"
-                    onClick={() => handleProfileDeck(deck)}
-                    disabled={loading}
-                  >
-                    <span className="deck-item-name">{deck.name}</span>
-                    <span className="muted small">
-                      {deck.size} cartas
-                      {deck.colors.length > 0 && ` · ${deck.colors.join('')}`}
-                      {deck.isPrivate && ' · privado'}
-                      {deck.unlisted && ' · no listado'}
-                    </span>
+                {visibleProfileDecks.map((deck) => (
+                  <li key={deck.id}>
+                    <button
+                      className="deck-item"
+                      style={{ background: plateBackground(deck.colors) }}
+                      onClick={() => handleProfileDeck(deck)}
+                      disabled={loading}
+                    >
+                      <span className="deck-item-name">
+                        {deck.name}
+                        <ManaPips colors={deck.colors} />
+                      </span>
+                      <span className="deck-item-meta">
+                        {deck.size} cartas
+                        {deck.isPrivate && ' · privado'}
+                        {deck.unlisted && ' · no listado'}
+                      </span>
                     </button>
                   </li>
-                  ))}
+                ))}
               </ul>
-              {profileDecks.filter((deck) =>
-                deck.name
-                  .toLowerCase()
-                  .includes(profileFilter.trim().toLowerCase()),
-              ).length > profileShown && (
-                <button
-                  className="secondary"
-                  onClick={() => setProfileShown((n) => n + 50)}
-                >
-                  Mostrar más mazos
-                </button>
+              {profileFilter.trim() && filteredProfileDecks.length === 0 && (
+                <p className="muted small">
+                  Ningún mazo coincide con «{profileFilter.trim()}».
+                </p>
               )}
-              {profileFilter.trim() &&
-                profileDecks.every(
-                  (deck) =>
-                    !deck.name
-                      .toLowerCase()
-                      .includes(profileFilter.trim().toLowerCase()),
-                ) && (
-                  <p className="muted small">
-                    Ningún mazo coincide con «{profileFilter.trim()}».
-                  </p>
-                )}
+              {profilePages > 1 && (
+                <nav className="pagination" aria-label="Páginas de mazos del perfil">
+                  <button
+                    className="page-arrow"
+                    onClick={() => setProfilePage(currentProfilePage - 1)}
+                    disabled={currentProfilePage <= 1}
+                    aria-label="Página anterior"
+                  >
+                    ‹
+                  </button>
+                  {pageWindow(currentProfilePage, profilePages).map((page) => (
+                    <button
+                      key={page}
+                      className={
+                        page === currentProfilePage ? 'page-num on' : 'page-num'
+                      }
+                      onClick={() => setProfilePage(page)}
+                      aria-label={`Página ${page}`}
+                      aria-current={page === currentProfilePage ? 'page' : undefined}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    className="page-arrow"
+                    onClick={() => setProfilePage(currentProfilePage + 1)}
+                    disabled={currentProfilePage >= profilePages}
+                    aria-label="Página siguiente"
+                  >
+                    ›
+                  </button>
+                </nav>
+              )}
+              {profilePages > 1 && (
+                <p className="muted small pagination-note">
+                  Página {currentProfilePage} de {profilePages} · 20 mazos por
+                  página
+                </p>
+              )}
             </>
           )}
         </section>
@@ -595,7 +653,7 @@ export default function App() {
                     disabled={loading}
                   >
                     <span className="deck-item-name">{entry.name}</span>
-                    <span className="muted small">
+                    <span className="deck-item-meta">
                       {entry.commander ? `${entry.commander} · ` : ''}
                       {entry.source === 'pegado'
                         ? 'lista pegada'
@@ -621,9 +679,26 @@ export default function App() {
 
 
         {analysis && (
-          <section className="panel">
+          <AnalysisResult
+            result={analysis.result}
+            commander={commander}
+            commanderCandidates={analysis.candidates}
+            onSelectCommander={setCommanderName}
+            totalCards={totalCards(analysis.parsed)}
+            notFound={analysis.notFound}
+            ignoredCount={analysis.parsed.ignoredCount}
+            unparsedLines={analysis.parsed.unparsedLines}
+            combos={analysis.combos}
+            deckName={analysis.deckName}
+            archetypes={profile?.archetypes ?? null}
+            winPlan={profile?.winPlan ?? null}
+          />
+        )}
+
+        {analysis && (
+          <section className="share-panel">
             <div className="actions">
-              <button className="secondary" onClick={handleShare} disabled={loading}>
+              <button onClick={handleShare} disabled={loading}>
                 Compartir análisis
               </button>
               <button className="secondary" onClick={handleSaveToLibrary} disabled={loading}>
@@ -651,22 +726,6 @@ export default function App() {
           </section>
         )}
 
-        {analysis && (
-          <AnalysisResult
-            result={analysis.result}
-            commander={commander}
-            commanderCandidates={analysis.candidates}
-            onSelectCommander={setCommanderName}
-            totalCards={totalCards(analysis.parsed)}
-            notFound={analysis.notFound}
-            ignoredCount={analysis.parsed.ignoredCount}
-            unparsedLines={analysis.parsed.unparsedLines}
-            combos={analysis.combos}
-            deckName={analysis.deckName}
-            archetypes={profile?.archetypes ?? null}
-            winPlan={profile?.winPlan ?? null}
-          />
-        )}
 
         <footer className="muted small">
           Combos de Commander Spellbook. Datos e imágenes de{' '}

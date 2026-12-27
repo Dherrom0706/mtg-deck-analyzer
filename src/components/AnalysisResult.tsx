@@ -3,6 +3,7 @@ import type { Combo, CombosResult } from '../lib/combos';
 import type { CardInfo } from '../lib/types';
 import type { ArchetypeResult } from '../lib/archetype';
 import type { WinPlanGuess, WinPlanResult } from '../lib/winplan';
+import ManaPips from './ManaPips';
 
 interface Props {
   result: BracketResult;
@@ -59,63 +60,122 @@ export default function AnalysisResult({
   archetypes,
   winPlan,
 }: Props) {
+  const archetypeLabels =
+    archetypes && archetypes.archetypes.length > 0
+      ? archetypes.archetypes.map((a) => a.label).join(' · ')
+      : 'Sin arquetipo dominante';
+  const mldText =
+    result.massLandDenial.length > 0
+      ? `sí (${result.massLandDenial.join(', ')})`
+      : result.massLandDenialDoubtful.length > 0
+        ? `revisar (${result.massLandDenialDoubtful.join(', ')})`
+        : 'no';
+
   return (
     <section className="result">
       {deckName && <h2 className="deck-name">{deckName}</h2>}
-      {commander && (
-        <header className="commander">
-          {commander.imageArtCrop && (
-            <img
-              className="commander-art"
-              src={commander.imageArtCrop}
-              alt={`Ilustración de ${commander.name}`}
-            />
-          )}
-          <div className="commander-meta">
-            <h2>{commander.name}</h2>
-            <p className="muted">{commander.typeLine}</p>
-            {commander.artist && (
-              <p className="credit">
-                Ilustración: {commander.artist} · © Wizards of the Coast
-              </p>
+
+      <div className="card-frame">
+        <div className="card-inner">
+          <div className="card-plate card-name-plate">
+            <span className="card-name">
+              {commander ? commander.name : 'Mazo sin comandante'}
+            </span>
+            <ManaPips colors={commander?.colorIdentity ?? []} />
+          </div>
+
+          <div className="card-art-window">
+            {commander?.imageArtCrop ? (
+              <img
+                className="commander-art"
+                src={commander.imageArtCrop}
+                alt={`Ilustración de ${commander.name}`}
+              />
+            ) : (
+              <div className="card-art-placeholder" aria-hidden="true">
+                ◆
+              </div>
             )}
-            {commanderCandidates.length > 1 && (
-              <label className="commander-picker">
-                Comandante:
-                <select
-                  value={commander.name}
-                  onChange={(e) => onSelectCommander(e.target.value)}
-                >
-                  {commanderCandidates.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {commander?.artist && (
+              <span className="credit">
+                Ilustración: {commander.artist} · © Wizards of the Coast
+              </span>
             )}
           </div>
-        </header>
-      )}
 
-      <div className="bracket-card">
-        <div className="bracket-number">{result.minBracket}</div>
-        <div>
-          <h3>
-            Bracket mínimo compatible: {result.minBracket} · {result.bracketName}
-          </h3>
-          <p className="muted">
-            Estimación por límites objetivos (reglas del 14-dic-2026), no un
-            veredicto oficial: el bracket real también depende de la intención
-            y la velocidad del mazo.
-            {!combos.ok &&
-              ' Ojo: los combos no se han podido comprobar, así que el mínimo real podría ser mayor.'}
-          </p>
+          <div className="card-plate card-type-plate">
+            <span>{commander ? commander.typeLine : 'Commander'}</span>
+            <span className="card-gem" aria-hidden="true" />
+          </div>
+
+          <div className="card-textbox">
+            <p>
+              <strong>{archetypeLabels}</strong>
+            </p>
+            <p>
+              Game Changers: <strong>{result.gameChangers.length}</strong>
+              {result.gameChangers.length > 0 &&
+                ` (${result.gameChangers.map((gc) => gc.name).join(', ')})`}
+              <br />
+              Combos completos:{' '}
+              <strong>
+                {combos.ok ? combos.combos.total : 'sin comprobar'}
+              </strong>{' '}
+              · Mass land denial: <strong>{mldText}</strong>
+              {result.extraTurns.length > 0 && (
+                <>
+                  <br />
+                  Turnos extra: <strong>{result.extraTurns.length}</strong>{' '}
+                  ({result.extraTurns.join(', ')})
+                </>
+              )}
+            </p>
+            {winPlan && (
+              <p className="card-flavor">
+                {winPlan.primary.label}
+                {winPlan.secondary &&
+                  `; en segundo plano, ${winPlan.secondary.label.toLowerCase()}`}
+                .
+              </p>
+            )}
+            <span
+              className="card-pt"
+              aria-label={`Bracket mínimo compatible ${result.minBracket}, ${result.bracketName}`}
+            >
+              {result.minBracket} · {result.bracketName}
+            </span>
+          </div>
         </div>
       </div>
 
+      {commander && commanderCandidates.length > 1 && (
+        <div className="panel commander-picker-panel">
+          <label className="commander-picker">
+            Comandante:
+            <select
+              value={commander.name}
+              onChange={(e) => onSelectCommander(e.target.value)}
+            >
+              {commanderCandidates.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
       <div className="panel">
-        <h3>Por qué</h3>
+        <h3>Por qué este bracket</h3>
+        <p className="muted">
+          Bracket mínimo compatible: {result.minBracket} · {result.bracketName}.
+          Estimación por límites objetivos (reglas del 14-dic-2026), no un
+          veredicto oficial: el bracket real también depende de la intención
+          y la velocidad del mazo.
+          {!combos.ok &&
+            ' Ojo: los combos no se han podido comprobar, así que el mínimo real podría ser mayor.'}
+        </p>
         <ul>
           {result.reasons.map((reason) => (
             <li key={reason}>{reason}</li>
