@@ -137,3 +137,16 @@ button.secondary {
 
 a { color: var(--accent); }
 footer { text-align: center; }
+
+.link-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.link-row input {
+  flex: 1 1 260px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 0.95rem;
+  min-height: 48px;
+}
+.deck-name { margin: 0; }

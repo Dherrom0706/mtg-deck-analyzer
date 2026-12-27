@@ -1,0 +1,4 @@
+name = "mtg-deck-analyzer-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-27"
+workers_dev = true

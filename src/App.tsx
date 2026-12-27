@@ -3,6 +3,8 @@ import AnalysisResult from './components/AnalysisResult';
 import { parseDecklist, totalCards } from './lib/parser';
 import { resolveCards } from './lib/scryfall';
 import { analyzeBracket, type BracketResult } from './lib/bracket';
+import { fetchCombos, type CombosResult } from './lib/combos';
+import { deckToText, importDeckFromUrl } from './lib/importers';
 import type { CardInfo, ParsedDeck } from './lib/types';
 
 const SAMPLE_DECK = `Commander
@@ -41,10 +43,13 @@ interface Analysis {
   result: BracketResult;
   candidates: CardInfo[];
   notFound: string[];
+  combos: CombosResult;
+  deckName?: string;
 }
 
 export default function App() {
   const [text, setText] = useState('');
+  const [link, setLink] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -73,33 +78,58 @@ export default function App() {
     return `linear-gradient(165deg, ${stops}, #12121a 85%)`;
   }, [commander]);
 
+  async function analyzeDeck(parsed: ParsedDeck, deckName?: string) {
+    const names = [
+      ...parsed.commanders.map((e) => e.name),
+      ...parsed.mainboard.map((e) => e.name),
+    ];
+    if (names.length === 0) {
+      throw new Error('Pega primero una lista de cartas o importa un enlace.');
+    }
+    // Scryfall y Commander Spellbook en paralelo; si los combos fallan,
+    // el análisis sigue y la UI avisa de la limitación.
+    const [{ found, notFound }, combos] = await Promise.all([
+      resolveCards(names),
+      fetchCombos(parsed),
+    ]);
+    const cards = [...new Map([...found.values()].map((c) => [c.name, c])).values()];
+    const result = analyzeBracket({
+      cards,
+      twoCardCombos: combos.ok ? combos.combos.twoCard.length : undefined,
+    });
+
+    const markedNames = new Set(
+      parsed.commanders.map((e) => e.name.toLowerCase()),
+    );
+    const marked = cards.filter((c) => markedNames.has(c.name.toLowerCase()));
+    const legendaries = cards.filter((c) =>
+      c.typeLine.includes('Legendary'),
+    );
+    const candidates = marked.length > 0 ? marked : legendaries;
+
+    setAnalysis({ parsed, result, candidates, notFound, combos, deckName });
+    setCommanderName(candidates[0]?.name ?? null);
+  }
+
   async function handleAnalyze() {
     setLoading(true);
     setError(null);
     try {
-      const parsed = parseDecklist(text);
-      const names = [
-        ...parsed.commanders.map((e) => e.name),
-        ...parsed.mainboard.map((e) => e.name),
-      ];
-      if (names.length === 0) {
-        throw new Error('Pega primero una lista de cartas.');
-      }
-      const { found, notFound } = await resolveCards(names);
-      const cards = [...new Map([...found.values()].map((c) => [c.name, c])).values()];
-      const result = analyzeBracket({ cards });
+      await analyzeDeck(parseDecklist(text));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error inesperado.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
-      const markedNames = new Set(
-        parsed.commanders.map((e) => e.name.toLowerCase()),
-      );
-      const marked = cards.filter((c) => markedNames.has(c.name.toLowerCase()));
-      const legendaries = cards.filter((c) =>
-        c.typeLine.includes('Legendary'),
-      );
-      const candidates = marked.length > 0 ? marked : legendaries;
-
-      setAnalysis({ parsed, result, candidates, notFound });
-      setCommanderName(candidates[0]?.name ?? null);
+  async function handleImport() {
+    setLoading(true);
+    setError(null);
+    try {
+      const imported = await importDeckFromUrl(link);
+      setText(deckToText(imported.deck));
+      await analyzeDeck(imported.deck, imported.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error inesperado.');
     } finally {
@@ -113,14 +143,28 @@ export default function App() {
         <header className="hero">
           <h1>Analizador de mazos Commander</h1>
           <p className="muted">
-            Pega tu lista y mira su bracket mínimo compatible, Game Changers,
-            turnos extra y mass land denial. Gratis, sin cuentas; el análisis
-            se hace en tu dispositivo.
+            Pega tu lista o importa un enlace de Archidekt/Moxfield y mira su
+            bracket mínimo compatible, Game Changers, combos, turnos extra y
+            mass land denial. Gratis y sin cuentas.
           </p>
         </header>
 
         <section className="panel input-panel">
-          <label htmlFor="decklist">Lista del mazo</label>
+          <label htmlFor="decklink">Enlace de Archidekt o Moxfield (mazo público)</label>
+          <div className="link-row">
+            <input
+              id="decklink"
+              type="url"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="https://archidekt.com/decks/… o https://moxfield.com/decks/…"
+              spellCheck={false}
+            />
+            <button onClick={handleImport} disabled={loading || !link.trim()}>
+              {loading ? 'Importando…' : 'Importar y analizar'}
+            </button>
+          </div>
+          <label htmlFor="decklist">…o pega la lista del mazo</label>
           <textarea
             id="decklist"
             value={text}
@@ -162,11 +206,13 @@ export default function App() {
             notFound={analysis.notFound}
             ignoredCount={analysis.parsed.ignoredCount}
             unparsedLines={analysis.parsed.unparsedLines}
+            combos={analysis.combos}
+            deckName={analysis.deckName}
           />
         )}
 
         <footer className="muted small">
-          Datos e imágenes de{' '}
+          Combos de Commander Spellbook. Datos e imágenes de{' '}
           <a href="https://scryfall.com" target="_blank" rel="noreferrer">
             Scryfall
           </a>

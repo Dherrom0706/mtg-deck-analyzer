@@ -1,4 +1,5 @@
 import type { BracketResult } from '../lib/bracket';
+import type { Combo, CombosResult } from '../lib/combos';
 import type { CardInfo } from '../lib/types';
 
 interface Props {
@@ -10,6 +11,21 @@ interface Props {
   notFound: string[];
   ignoredCount: number;
   unparsedLines: string[];
+  combos: CombosResult;
+  deckName?: string;
+}
+
+function ComboItem({ combo }: { combo: Combo }) {
+  return (
+    <li>
+      <strong>{combo.pieces.join(' + ')}</strong>
+      {combo.produces.length > 0 && <> → {combo.produces.join(', ')}</>}
+      {combo.missing.length > 0 && (
+        <span className="tag">falta: {combo.missing.join(', ')}</span>
+      )}
+      {combo.manaNeeded && <span className="muted"> · maná: {combo.manaNeeded}</span>}
+    </li>
+  );
 }
 
 export default function AnalysisResult({
@@ -21,9 +37,12 @@ export default function AnalysisResult({
   notFound,
   ignoredCount,
   unparsedLines,
+  combos,
+  deckName,
 }: Props) {
   return (
     <section className="result">
+      {deckName && <h2 className="deck-name">{deckName}</h2>}
       {commander && (
         <header className="commander">
           {commander.imageArtCrop && (
@@ -69,7 +88,9 @@ export default function AnalysisResult({
           <p className="muted">
             Estimación por límites objetivos (reglas del 14-dic-2026), no un
             veredicto oficial: el bracket real también depende de la intención
-            y la velocidad del mazo. Aún no se detectan combos de dos cartas.
+            y la velocidad del mazo.
+            {!combos.ok &&
+              ' Ojo: los combos no se han podido comprobar, así que el mínimo real podría ser mayor.'}
           </p>
         </div>
       </div>
@@ -105,6 +126,58 @@ export default function AnalysisResult({
               </li>
             ))}
           </ul>
+        )}
+      </div>
+
+      <div className="panel">
+        <h3>
+          Combos{combos.ok ? ` (${combos.combos.total} completos)` : ''}
+        </h3>
+        {!combos.ok ? (
+          <p className="error">
+            Combos no disponibles: {combos.error} El bracket se ha calculado
+            sin ellos.
+          </p>
+        ) : combos.combos.total === 0 ? (
+          <p className="muted">Ningún combo completo detectado.</p>
+        ) : (
+          <>
+            {combos.combos.twoCard.length > 0 && (
+              <>
+                <h4>De 2 cartas ({combos.combos.twoCard.length}) — suben a Bracket 4</h4>
+                <ul>
+                  {combos.combos.twoCard.map((combo) => (
+                    <ComboItem key={combo.id} combo={combo} />
+                  ))}
+                </ul>
+              </>
+            )}
+            {combos.combos.threePlus.length > 0 && (
+              <>
+                <h4>De 3 o más cartas ({combos.combos.threePlus.length})</h4>
+                <ul>
+                  {combos.combos.threePlus.map((combo) => (
+                    <ComboItem key={combo.id} combo={combo} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+        {combos.ok && combos.combos.almost.length > 0 && (
+          <>
+            <h4>Casi-combos (falta 1 carta, no cuentan en el total)</h4>
+            <ul>
+              {combos.combos.almost.slice(0, 10).map((combo) => (
+                <ComboItem key={combo.id} combo={combo} />
+              ))}
+            </ul>
+            {combos.combos.almost.length > 10 && (
+              <p className="muted small">
+                …y {combos.combos.almost.length - 10} más.
+              </p>
+            )}
+          </>
         )}
       </div>
 
