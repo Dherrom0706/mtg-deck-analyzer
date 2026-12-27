@@ -59,8 +59,9 @@ public/        manifest PWA, service worker, icono
 
 ## Estado y límites conocidos
 
-Quinto corte (compartir el análisis con un enlace), sobre el perfil de
-Archidekt + biblioteca local (issues n.º 4 y n.º 5) y lo anterior
+Sexto corte (mejora visual, issue n.º 2), sobre compartir el análisis
+con un enlace, el perfil de Archidekt + biblioteca local (issues n.º 4
+y n.º 5) y lo anterior
 desplegado en Cloudflare (app y proxy en `*.workers.dev`, 0 €):
 
 - ✅ Pegar lista (`1 Sol Ring`, `1x Sol Ring`, `(SET) 123` opcional,
@@ -90,7 +91,10 @@ desplegado en Cloudflare (app y proxy en `*.workers.dev`, 0 €):
   oficial (best effort); si falla o el mazo es privado, la app sugiere
   pegar la lista, que sigue siendo la vía principal.
 - ✅ Perfil de Archidekt: introduces tu usuario y la app lista tus
-  mazos **públicos** (vía proxy, hasta 200); un toque importa y analiza.
+  mazos **públicos** (vía proxy, hasta 240, con aviso si se alcanza el
+  tope); un toque importa y analiza. La lista se pagina de **20 en 20**
+  con números de página pulsables y solo **4 números visibles** a la
+  vez (la ventana se desplaza al avanzar), más filtro por nombre.
   El usuario se recuerda en el dispositivo. Solo Archidekt en este
   corte: Moxfield queda sin verificar tras su Cloudflare y ManaBox no
   tiene API ni perfiles web (enlace compartido o lista pegada).
@@ -121,6 +125,16 @@ desplegado en Cloudflare (app y proxy en `*.workers.dev`, 0 €):
   certeza: un plan sutil puede no delatarse en la lista, y los umbrales
   están calibrados para mazos de 100 cartas (p. ej. Human solo cuenta
   como tribal si hay payoffs de humanos).
+
+- ✅ Diseño «el resultado ES una carta de Magic» (issue n.º 2): el
+  análisis se presenta como marco de carta (placa de nombre con pips de
+  identidad, ventana de arte del comandante con artista y © Wizards,
+  línea de tipo con gema, caja de texto pergamino con el resumen y el
+  bracket en la caja de fuerza/resistencia) y el detalle completo
+  debajo, en paneles de grimorio sobre una mesa oscura cálida que se
+  tiñe con la identidad de color. Listas de mazos como barras de placa
+  coloreadas por identidad. Tipografías gratuitas de Google Fonts
+  (Philosopher y Crimson Pro) con fallback serif; sin assets de pago.
 
 ## Datos y atribución
 
