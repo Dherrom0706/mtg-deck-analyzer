@@ -150,3 +150,20 @@ footer { text-align: center; }
   min-height: 48px;
 }
 .deck-name { margin: 0; }
+
+.deck-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.deck-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+.deck-item-name { overflow-wrap: anywhere; }
+.library-item { display: flex; gap: 8px; align-items: stretch; }
+.library-item .deck-item { flex: 1; }

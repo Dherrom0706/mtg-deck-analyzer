@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AnalysisResult from './components/AnalysisResult';
 import { parseDecklist, totalCards } from './lib/parser';
 import { resolveCards } from './lib/scryfall';
@@ -6,7 +6,19 @@ import { analyzeBracket, type BracketResult } from './lib/bracket';
 import { fetchCombos, type CombosResult } from './lib/combos';
 import { analyzeArchetypes, type DeckCard } from './lib/archetype';
 import { analyzeWinPlan } from './lib/winplan';
-import { deckToText, importDeckFromUrl } from './lib/importers';
+import {
+  deckToText,
+  importDeckById,
+  importDeckFromUrl,
+} from './lib/importers';
+import { fetchArchidektProfile, type ProfileDeck } from './lib/profile';
+import {
+  deleteFromLibrary,
+  loadLibrary,
+  saveToLibrary,
+  type LibraryEntry,
+  type LibrarySource,
+} from './lib/library';
 import type { CardInfo, ParsedDeck } from './lib/types';
 
 const SAMPLE_DECK = `Commander
@@ -40,6 +52,12 @@ const COLOR_HEX: Record<string, string> = {
   G: '#3f7a52',
 };
 
+interface DeckOrigin {
+  source: LibrarySource;
+  sourceId?: string;
+  sourceUrl?: string;
+}
+
 interface Analysis {
   parsed: ParsedDeck;
   result: BracketResult;
@@ -58,6 +76,19 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [commanderName, setCommanderName] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<DeckOrigin>({ source: 'pegado' });
+  const [username, setUsername] = useState(
+    () => localStorage.getItem('mtg-analyzer-archidekt-username') ?? '',
+  );
+  const [profileDecks, setProfileDecks] = useState<ProfileDeck[] | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [library, setLibrary] = useState<LibraryEntry[]>([]);
+  const [libraryMsg, setLibraryMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadLibrary().then(setLibrary).catch(() => setLibrary([]));
+  }, []);
 
   const commander = useMemo(() => {
     if (!analysis) return null;
@@ -163,7 +194,9 @@ export default function App() {
   async function handleAnalyze() {
     setLoading(true);
     setError(null);
+    setLibraryMsg(null);
     try {
+      setOrigin({ source: 'pegado' });
       await analyzeDeck(parseDecklist(text));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error inesperado.');
@@ -175,15 +208,103 @@ export default function App() {
   async function handleImport() {
     setLoading(true);
     setError(null);
+    setLibraryMsg(null);
     try {
       const imported = await importDeckFromUrl(link);
       setText(deckToText(imported.deck));
+      setOrigin({
+        source: imported.source,
+        sourceId: imported.id,
+        sourceUrl: link.trim(),
+      });
       await analyzeDeck(imported.deck, imported.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error inesperado.');
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleProfile() {
+    setProfileLoading(true);
+    setProfileError(null);
+    try {
+      const decks = await fetchArchidektProfile(username);
+      localStorage.setItem('mtg-analyzer-archidekt-username', username.trim());
+      setProfileDecks(decks);
+    } catch (err) {
+      setProfileDecks(null);
+      setProfileError(err instanceof Error ? err.message : 'Error inesperado.');
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
+  async function handleProfileDeck(deck: ProfileDeck) {
+    setLoading(true);
+    setError(null);
+    setLibraryMsg(null);
+    try {
+      const imported = await importDeckById({
+        source: 'archidekt',
+        id: String(deck.id),
+      });
+      setText(deckToText(imported.deck));
+      setLink(`https://archidekt.com/decks/${deck.id}`);
+      setOrigin({
+        source: 'archidekt',
+        sourceId: String(deck.id),
+        sourceUrl: `https://archidekt.com/decks/${deck.id}`,
+      });
+      await analyzeDeck(imported.deck, imported.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error inesperado.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSaveToLibrary() {
+    if (!analysis) return;
+    const { entries, created } = await saveToLibrary({
+      name: analysis.deckName ?? commander?.name ?? 'Mazo sin nombre',
+      source: origin.source,
+      sourceId: origin.sourceId,
+      sourceUrl: origin.sourceUrl,
+      text: deckToText(analysis.parsed),
+      commander: commander?.name,
+    });
+    setLibrary(entries);
+    setLibraryMsg(
+      created
+        ? 'Guardado en tu biblioteca (solo en este dispositivo).'
+        : 'Ya estaba en tu biblioteca: actualizado con la lista actual.',
+    );
+  }
+
+  async function handleOpenLibrary(entry: LibraryEntry) {
+    setLoading(true);
+    setError(null);
+    setLibraryMsg(null);
+    try {
+      setText(entry.text);
+      setOrigin({
+        source: entry.source,
+        sourceId: entry.sourceId,
+        sourceUrl: entry.sourceUrl,
+      });
+      await analyzeDeck(parseDecklist(entry.text), entry.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error inesperado.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDeleteLibrary(entry: LibraryEntry) {
+    if (!window.confirm(`¿Borrar «${entry.name}» de tu biblioteca?`)) return;
+    setLibrary(await deleteFromLibrary(entry.id));
+    setLibraryMsg(`«${entry.name}» borrado de tu biblioteca.`);
   }
 
   return (
@@ -244,6 +365,110 @@ export default function App() {
           </p>
           {error && <p className="error">{error}</p>}
         </section>
+
+        <section className="panel input-panel">
+          <label htmlFor="archidekt-user">Tus mazos de Archidekt (perfil público)</label>
+          <div className="link-row">
+            <input
+              id="archidekt-user"
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Tu usuario de Archidekt, p. ej. Doxyer"
+              spellCheck={false}
+              autoComplete="username"
+            />
+            <button
+              onClick={handleProfile}
+              disabled={profileLoading || !username.trim()}
+            >
+              {profileLoading ? 'Buscando…' : 'Ver mis mazos'}
+            </button>
+          </div>
+          <p className="muted small">
+            Solo mazos públicos de Archidekt; un toque importa y analiza. El
+            usuario se recuerda en este dispositivo. Moxfield y ManaBox no
+            tienen perfil consultable por ahora: usa su enlace o pega la lista.
+          </p>
+          {profileError && <p className="error">{profileError}</p>}
+          {profileDecks && (
+            <ul className="deck-list">
+              {profileDecks.map((deck) => (
+                <li key={deck.id}>
+                  <button
+                    className="deck-item"
+                    onClick={() => handleProfileDeck(deck)}
+                    disabled={loading}
+                  >
+                    <span className="deck-item-name">{deck.name}</span>
+                    <span className="muted small">
+                      {deck.size} cartas
+                      {deck.colors.length > 0 && ` · ${deck.colors.join('')}`}
+                      {deck.isPrivate && ' · privado'}
+                      {deck.unlisted && ' · no listado'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel">
+          <h3>Mi biblioteca</h3>
+          <p className="muted small">
+            Sin login: tus mazos guardados viven solo en este
+            dispositivo/navegador. Si borras los datos del navegador, se
+            pierden; no se sincronizan con otros dispositivos.
+          </p>
+          {libraryMsg && <p className="small">{libraryMsg}</p>}
+          {library.length === 0 ? (
+            <p className="muted">
+              Aún no has guardado ningún mazo. Analiza uno y pulsa «Guardar en
+              mi biblioteca».
+            </p>
+          ) : (
+            <ul className="deck-list">
+              {library.map((entry) => (
+                <li key={entry.id} className="library-item">
+                  <button
+                    className="deck-item"
+                    onClick={() => handleOpenLibrary(entry)}
+                    disabled={loading}
+                  >
+                    <span className="deck-item-name">{entry.name}</span>
+                    <span className="muted small">
+                      {entry.commander ? `${entry.commander} · ` : ''}
+                      {entry.source === 'pegado'
+                        ? 'lista pegada'
+                        : entry.source === 'archidekt'
+                          ? 'Archidekt'
+                          : 'Moxfield'}
+                      {' · '}
+                      {new Date(entry.updatedAt).toLocaleDateString('es-ES')}
+                    </span>
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => handleDeleteLibrary(entry)}
+                    disabled={loading}
+                  >
+                    Borrar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+
+        {analysis && (
+          <div className="actions">
+            <button className="secondary" onClick={handleSaveToLibrary} disabled={loading}>
+              Guardar en mi biblioteca
+            </button>
+          </div>
+        )}
 
         {analysis && (
           <AnalysisResult

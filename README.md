@@ -25,15 +25,19 @@ npm run preview # sirve el build, http://localhost:4173
   cliente (móvil o navegador). Pensada para alojarse en Cloudflare Pages
   (plan gratuito, subdominio `*.pages.dev`), sin desplegar todavía.
 - **Sin cuentas ni base de datos remota.** La caché de cartas vive en
-  `localStorage` del dispositivo.
+  `localStorage` y la biblioteca de mazos guardados en IndexedDB, todo
+  en el dispositivo (sin login; si se borran los datos del navegador,
+  la biblioteca se pierde y no se sincroniza entre dispositivos).
 - **Proxy gratuito** (`worker/`, Cloudflare Worker): Commander Spellbook,
   Archidekt y Moxfield no permiten CORS desde nuestro dominio, así que un
-  Worker mínimo reenvía solo tres rutas fijas (combos e importación por
-  ID, nunca URLs arbitrarias) y no guarda nada. **Pendiente de despliegue**:
+  Worker mínimo reenvía solo rutas fijas (combos, importación por ID y
+  mazos públicos de un perfil de Archidekt por nombre de usuario,
+  nunca URLs arbitrarias) y no guarda nada. **Pendiente de despliegue**:
   ver `worker/README.md`. La PWA lo localiza con la variable de build
   `VITE_PROXY_URL` (ver `.env.example`).
 - **En desarrollo no hace falta el Worker**: `npm run dev` proxifica
-  `/api/combos`, `/api/archidekt/{id}` y `/api/moxfield/{id}` a cada
+  `/api/combos`, `/api/archidekt/{id}`, `/api/archidekt-user/{username}`
+  y `/api/moxfield/{id}` a cada
   servicio (ver `vite.config.ts`), así que combos e importación se pueden
   probar en local tal cual.
 - **Scryfall** para datos e imágenes de cartas (API gratuita; se respetan
@@ -55,8 +59,9 @@ public/        manifest PWA, service worker, icono
 
 ## Estado y límites conocidos
 
-Tercer corte (arquetipo y plan de victoria), desplegado en Cloudflare
-(app y proxy en `*.workers.dev`, 0 €):
+Cuarto corte (perfil de Archidekt + biblioteca local, issues n.º 4 y
+n.º 5), sobre lo anterior desplegado en Cloudflare (app y proxy en
+`*.workers.dev`, 0 €):
 
 - ✅ Pegar lista (`1 Sol Ring`, `1x Sol Ring`, `(SET) 123` opcional,
   secciones Commander/Mainboard/Sideboard, marcador `*CMDR*`).
@@ -84,6 +89,15 @@ Tercer corte (arquetipo y plan de victoria), desplegado en Cloudflare
   rellena la lista y analiza directamente. Moxfield usa un endpoint no
   oficial (best effort); si falla o el mazo es privado, la app sugiere
   pegar la lista, que sigue siendo la vía principal.
+- ✅ Perfil de Archidekt: introduces tu usuario y la app lista tus
+  mazos **públicos** (vía proxy, hasta 200); un toque importa y analiza.
+  El usuario se recuerda en el dispositivo. Solo Archidekt en este
+  corte: Moxfield queda sin verificar tras su Cloudflare y ManaBox no
+  tiene API ni perfiles web (enlace compartido o lista pegada).
+- ✅ Biblioteca local sin login: guardar el mazo analizado (pegado o
+  importado), abrirlo y borrarlo, sin duplicados (mismo origen+id o
+  mismo texto actualiza). Vive en IndexedDB del dispositivo: no se
+  sincroniza y se pierde si se borran los datos del navegador.
 - ⚠️ En producción, combos e importación necesitan el Worker desplegado
   y `VITE_PROXY_URL` configurada; sin eso solo funciona pegar la lista
   (con aviso de combos no disponibles). En local, el proxy de Vite lo cubre.

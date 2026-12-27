@@ -1,6 +1,7 @@
 import {
   analyzeArchetypes,
   computeSignals,
+  plural,
   type ArchetypeGuess,
   type ArchetypeInput,
   type Confidence,
@@ -67,13 +68,13 @@ export function analyzeWinPlan(
   if (input.combos && input.combos.twoCard > 0) {
     candidates.push(
       plan('combo', 'Combo', 92, [
-        `${input.combos.twoCard} combos completos de 2 cartas detectados`,
+        `${plural(input.combos.twoCard, 'combo completo', 'combos completos')} de 2 cartas ${input.combos.twoCard === 1 ? 'detectado' : 'detectados'}`,
       ]),
     );
   } else if (input.combos && input.combos.threePlus > 0) {
     candidates.push(
       plan('combo', 'Combo', 68, [
-        `${input.combos.threePlus} combos completos de 3 o más cartas detectados`,
+        `${plural(input.combos.threePlus, 'combo completo', 'combos completos')} de 3 o más cartas ${input.combos.threePlus === 1 ? 'detectado' : 'detectados'}`,
       ]),
     );
   }
@@ -84,7 +85,7 @@ export function analyzeWinPlan(
         'victoria-alternativa',
         'Victoria alternativa',
         55 + s.altWinCards.length * 12,
-        [`${s.altWinCards.length} cartas con «you win the game»`],
+        [`${plural(s.altWinCards.length, 'carta', 'cartas')} con «you win the game»`],
         s.altWinCards.map((c) => c.name),
       ),
     );
@@ -98,7 +99,7 @@ export function analyzeWinPlan(
         'Commander damage / voltron',
         Math.max(voltronScore, 40) + (commanderPower >= 4 ? 8 : 0) + (commanderEvasive ? 6 : 0),
         [
-          `${s.equipmentAuras} equipos y auras para cargar al comandante`,
+          `${plural(s.equipmentAuras, 'equipo o aura', 'equipos y auras')} para cargar al comandante`,
           ...(commanderPower > 0 ? [`comandante con fuerza ${commanderPower}`] : []),
           ...(commanderEvasive ? ['comandante con evasión o doble golpe'] : []),
         ],
@@ -116,7 +117,7 @@ export function analyzeWinPlan(
   if (s.creatureCount >= 18) {
     candidates.push(
       plan('combate', 'Combate con ejército de criaturas', armyScore, [
-        `${s.creatureCount} criaturas para atacar`,
+        `${plural(s.creatureCount, 'criatura', 'criaturas')} para atacar`,
         ...(s.anthems.length > 0 ? [`anthems que las potencian: ${s.anthems.length}`] : []),
         ...(tribalScore >= 40 ? ['sinergia tribal que las hace crecer en conjunto'] : []),
       ], s.anthems.map((c) => c.name)),
@@ -136,7 +137,7 @@ export function analyzeWinPlan(
   if (archScore('mill') >= 32) {
     candidates.push(
       plan('mill', 'Mill (vaciar bibliotecas)', archScore('mill'), [
-        `${s.millCards.length} cartas que muelen bibliotecas`,
+        `${plural(s.millCards.length, 'carta', 'cartas')} que ${s.millCards.length === 1 ? 'muele' : 'muelen'} bibliotecas`,
       ], s.millCards.map((c) => c.name)),
     );
   }
@@ -144,7 +145,7 @@ export function analyzeWinPlan(
   if (archScore('burn') >= 32) {
     candidates.push(
       plan('burn', 'Burn / daño directo', archScore('burn'), [
-        `${s.burnCards.length} cartas de daño directo`,
+        `${plural(s.burnCards.length, 'carta', 'cartas')} de daño directo`,
       ], s.burnCards.map((c) => c.name)),
     );
   }
@@ -156,9 +157,9 @@ export function analyzeWinPlan(
   if (s.bigCreatures.length >= 6 || archScore('contadores') >= 45) {
     candidates.push(
       plan('criaturas-enormes', 'Contadores y criaturas enormes', bigScore, [
-        `${s.bigCreatures.length} criaturas de coste 6 o más`,
+        `${plural(s.bigCreatures.length, 'criatura', 'criaturas')} de coste 6 o más`,
         ...(s.counterCards.length >= 5
-          ? [`${s.counterCards.length} cartas de contadores +1/+1`]
+          ? [`${plural(s.counterCards.length, 'carta', 'cartas')} de contadores +1/+1`]
           : []),
       ], s.bigCreatures.map((c) => c.name)),
     );
@@ -171,7 +172,7 @@ export function analyzeWinPlan(
         `${s.counterspells.length} contramagias y ${s.removal.length} respuestas para alargar la partida`,
         ...(s.planeswalkers > 0 ? [`${s.planeswalkers} planeswalkers como cierre`] : []),
         ...(s.bigCreatures.length > 0
-          ? [`${s.bigCreatures.length} criaturas grandes como finisher tardío`]
+          ? [`${plural(s.bigCreatures.length, 'criatura grande', 'criaturas grandes')} como finisher tardío`]
           : []),
       ], s.bigCreatures.map((c) => c.name)),
     );
