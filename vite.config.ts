@@ -18,7 +18,8 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: () => '/find-my-combos/',
       },
-      '/api/archidekt': {
+      // La barra final evita que capture también /api/archidekt-user.
+      '/api/archidekt/': {
         target: 'https://archidekt.com',
         changeOrigin: true,
         rewrite: (path) =>
