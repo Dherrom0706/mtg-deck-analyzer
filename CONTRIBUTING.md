@@ -19,16 +19,16 @@ Tipos habituales: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`.
 
 Ejemplos:
 
-- `feat(parser): support *CMDR* marker and sideboard sections`
-- `fix(bracket): count fast mana game changers toward bracket 4 cap`
-- `docs: document zero-cost architecture`
+- `feat(parser): admite el marcador *CMDR* y las secciones de sideboard`
+- `fix(bracket): cuenta los Game Changers de maná rápido en el tope del Bracket 4`
+- `docs: documenta la arquitectura a 0 €`
 
 Commits pequeños y con un solo propósito: que cada uno se pueda revisar y revertir por separado.
 
 ## Antes de abrir PR
 
 ```bash
-npm install
+npm ci
 npm test
 npm run build
 ```
