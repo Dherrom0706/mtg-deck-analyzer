@@ -12,7 +12,7 @@ Interfaz en español; nombres de cartas en inglés.
 Requisitos: Node.js 20+ y npm.
 
 ```bash
-npm install
+npm ci
 npm run dev     # desarrollo, http://localhost:5173
 npm test        # tests con Vitest
 npm run build   # build de producción en dist/
@@ -22,8 +22,9 @@ npm run preview # sirve el build, http://localhost:4173
 ## Arquitectura 0 €
 
 - **PWA estática** (React + TypeScript + Vite): el análisis se ejecuta en el
-  cliente (móvil o navegador). Pensada para alojarse en Cloudflare Pages
-  (plan gratuito, subdominio `*.pages.dev`), sin desplegar todavía.
+  cliente (móvil o navegador). Desplegada en Cloudflare (plan gratuito,
+  subdominio `*.workers.dev`): cada fusión en `main` se publica
+  automáticamente.
 - **Sin cuentas ni base de datos remota.** La caché de cartas vive en
   `localStorage` y la biblioteca de mazos guardados en IndexedDB, todo
   en el dispositivo (sin login; si se borran los datos del navegador,
@@ -32,8 +33,8 @@ npm run preview # sirve el build, http://localhost:4173
   Archidekt y Moxfield no permiten CORS desde nuestro dominio, así que un
   Worker mínimo reenvía solo rutas fijas (combos, importación por ID y
   mazos públicos de un perfil de Archidekt por nombre de usuario,
-  nunca URLs arbitrarias) y no guarda nada. **Pendiente de despliegue**:
-  ver `worker/README.md`. La PWA lo localiza con la variable de build
+  nunca URLs arbitrarias) y no guarda nada. También está desplegado: ver
+  `worker/README.md`. La PWA lo localiza con la variable de build
   `VITE_PROXY_URL` (ver `.env.example`).
 - **En desarrollo no hace falta el Worker**: `npm run dev` proxifica
   `/api/combos`, `/api/archidekt/{id}`, `/api/archidekt-user/{username}`

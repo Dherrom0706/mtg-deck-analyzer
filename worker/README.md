@@ -14,7 +14,10 @@ navegador. Este Worker hace de intermediario mínimo:
 Solo acepta esos IDs y nombres de usuario validados (nunca URLs arbitrarias), añade CORS, limita el
 tamaño del cuerpo y aplica timeout. No guarda listas ni mazos.
 
-## Despliegue (pendiente, 0 €)
+## Despliegue (0 €)
+
+Está desplegado: Cloudflare Workers Builds publica automáticamente cada
+fusión en `main`. Los pasos siguientes sirven para montarlo a mano en otra cuenta.
 
 Requiere una cuenta gratuita de Cloudflare (sin método de pago: si se
 supera la cuota gratuita de 100.000 peticiones/día, las peticiones se
@@ -31,7 +34,7 @@ Wrangler imprimirá la URL pública
 configura en la PWA como variable de entorno de build `VITE_PROXY_URL`
 (ver `.env.example` en la raíz).
 
-Mientras no esté desplegado, en desarrollo la app usa el proxy de Vite
+En desarrollo la app usa el proxy de Vite
 (`/api/...`, ver `vite.config.ts`), así que combos e importación se
 pueden probar en local sin Worker.
 
