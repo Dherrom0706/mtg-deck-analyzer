@@ -22,7 +22,7 @@ trabajo están en `.claude/rules/`.
 - Siguen abiertas la n.º 4 (falta Moxfield, sin verificar; ManaBox no tiene
   API) y la n.º 5 (solo queda el login, descartado por ahora).
 - Problema conocido: los dos checks «Workers Builds» de Cloudflare fallan en
-  las ramas de PR y pasan en `main`. Causa sin investigar.
+  las ramas de PR y pasan en `main`. Causa sin investigar (issue n.º 14).
 
 ## Arquitectura
 
